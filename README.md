@@ -71,7 +71,8 @@ uv run --frozen pytest -q tests/test_chunker.py tests/test_mcp_server.py tests/t
 
 ## Status and limitations
 
-Parts A–C have recorded experiment evidence in `evidence/`. Part D demonstrates the iterative agent architecture and has passing control-flow tests, but the real Qwen3:4b challenge and simple-hours runs did not meet factual-grounding requirements. The latest Part D summary records the failures and limitations; the live challenge is not represented as successful. CPU inference is slow on this 16 GB laptop, so run model experiments sequentially.
+Parts A–C experiments were completed locally. Part D includes an iterative agent architecture and passing control-flow tests, but Qwen3:4b did not pass the live factual-grounding demonstrations. CPU inference is slow on a 16 GB laptop, so run model experiments sequentially. Experimental captures are maintained separately from this code repository.
 
-See [evidence/part_a_summary.md](evidence/part_a_summary.md), [evidence/part_b_summary.md](evidence/part_b_summary.md), [evidence/part_c_summary.md](evidence/part_c_summary.md), and [evidence/part_d_summary.md](evidence/part_d_summary.md) for results and reproducible commands.
+
+
 
