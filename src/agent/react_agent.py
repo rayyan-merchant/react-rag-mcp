@@ -22,6 +22,7 @@ Safeguards implemented here:
 """
 
 import asyncio
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -32,14 +33,15 @@ from agent.mcp_tools import MCPToolbox, Observation
 
 MAX_STEPS_DEFAULT = 8
 MAX_HISTORY_CHARS = 13000
-SYSTEM_PROMPT = """You answer questions about The Wandering Kettle using only retrieved café documents.
+MAX_FINAL_CORRECTIONS = 2
+SYSTEM_PROMPT = """Answer using only retrieved documents.
 At every turn choose one tool call with arguments, or return a final answer. For a multi-part request,
 search each still-missing topic separately; read each observation before deciding whether another search is needed.
 Do not finish while any part of the user's request lacks evidence. Prefer focused search_sections queries.
-Do not repeat identical calls or invent facts. A fact not mentioned is neither permitted nor prohibited; a policy
-about one animal does not establish the policy for another. Final answers must have exactly two headings:
+Do not repeat identical calls or invent facts. A rule about one entity does not establish a rule for another.
+Final answers must have exactly two headings:
 CONFIRMED and NOT FOUND IN THE DOCUMENTS. Use concise bullets and cite the retrieved source filename after each
-confirmed fact. Advise checking with staff for missing policies. Do not provide hidden reasoning."""
+confirmed fact. Do not provide hidden reasoning."""
 
 SAFE_NO_ANSWER = ("I wasn't able to find reliable information in the cafe documents to answer that, "
                   "so I'd rather not guess. Please check with the cafe staff directly.")
@@ -119,78 +121,82 @@ def _parse_structured_action(response: LLMResponse, tool_names: list[str]) -> LL
     raise ValueError("final decisions must set tool to empty, arguments to {}, and provide a string answer")
 
 
-def _planning_schema(tool_names: list[str], need_ids: list[str], sources: list[str], initial: bool) -> dict[str, Any]:
-    need_id_schema = ({"type": "string", "minLength": 1} if initial else
-                      {"type": "string", "enum": need_ids})
-    plan_item = {"type": "object", "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 32},
-                "need": {"type": "string", "minLength": 3, "maxLength": 240}},
-                "required": ["id", "need"], "additionalProperties": False}
+def _planning_schema(tool_names: list[str], need_ids: list[str], sources: list[str], initial: bool,
+                     pending: list[str] | None = None) -> dict[str, Any]:
+    def envelope(properties):
+        return {"type": "object", "properties": properties, "required": list(properties),
+                "additionalProperties": False}
+
+    tool = {"type": "string", "enum": tool_names}
+    arguments = {"type": "object"}
+    if initial:
+        return envelope({"plan": {"type": "array", "items": {"type": "string"}, "minItems": 1,
+                                  "maxItems": 8}, "tool": tool, "arguments": arguments})
+    need_id_schema = {"type": "string", "enum": need_ids}
     claim_item = {"type": "object", "properties": {
         "need_id": need_id_schema,
         "claim": {"type": "string", "minLength": 4, "maxLength": 400},
         "source": {"type": "string", "enum": sources},
-        "excerpt": {"type": "string", "minLength": 8, "maxLength": 500}},
-        "required": ["need_id", "claim", "source", "excerpt"], "additionalProperties": False}
+        "excerpts": {"type": "array", "minItems": 1, "maxItems": 4,
+                     "items": {"type": "string", "minLength": 8, "maxLength": 500}}},
+        "required": ["need_id", "claim", "source", "excerpts"], "additionalProperties": False}
     unresolved_item = {"type": "object", "properties": {
         "need_id": need_id_schema,
         "status": {"type": "string", "enum": ["not_documented", "unresolved"]},
         "note": {"type": "string", "minLength": 3, "maxLength": 240}},
         "required": ["need_id", "status", "note"], "additionalProperties": False}
-    properties: dict[str, Any] = {
-        "action": {"type": "string", "enum": ["call_tool", "final"]},
-        "focus_id": ({"type": "string", "minLength": 1} if initial else
-                      {"type": "string", "enum": [*need_ids, ""]}),
-        "tool": {"type": "string", "enum": [*tool_names, ""]},
-        "arguments": {"type": "object"},
+    tool_action = envelope({
+        "action": {"type": "string", "enum": ["call_tool"]},
+        "focus_id": {"type": "string", "enum": pending or need_ids},
+        "tool": tool, "arguments": arguments,
+    })
+    if pending:
+        return tool_action
+    return {"anyOf": [tool_action, envelope({
+        "action": {"type": "string", "enum": ["final"]},
         "claims": {"type": "array", "items": claim_item, "maxItems": 16},
         "unresolved": {"type": "array", "items": unresolved_item, "maxItems": 8},
-    }
-    required = list(properties)
-    if initial:
-        properties["plan"] = {"type": "array", "items": plan_item, "minItems": 1, "maxItems": 8}
-        required.append("plan")
-    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+    })]}
 
 
 def _parse_planned_decision(response: LLMResponse, tool_names: list[str], need_ids: list[str],
-                            sources: list[str], initial: bool) -> dict[str, Any]:
+                            initial: bool) -> dict[str, Any]:
     try:
         value = json.loads(response.content)
     except (TypeError, json.JSONDecodeError) as exc:
         raise ValueError(f"decision was not valid JSON: {exc}") from exc
-    keys = {"action", "focus_id", "tool", "arguments", "claims", "unresolved"}
+    if not isinstance(value, dict):
+        raise ValueError("decision must be an object")
     if initial:
-        keys.add("plan")
-    if not isinstance(value, dict) or set(value) != keys:
-        raise ValueError(f"decision must contain exactly: {', '.join(sorted(keys))}")
-    if initial:
-        plan = value["plan"]
-        if not isinstance(plan, list) or not 1 <= len(plan) <= 8:
-            raise ValueError("initial plan must contain 1 to 8 information needs")
-        ids = [p.get("id") for p in plan if isinstance(p, dict)]
-        if (len(ids) != len(plan) or any(not isinstance(item_id, str) for item_id in ids) or
-                len(set(ids)) != len(ids) or any(
-                    not isinstance(p.get("need"), str) or not p["need"].strip() for p in plan)):
-            raise ValueError("each plan item needs a unique id and a non-empty information need")
-        if not isinstance(value["focus_id"], str) or value["focus_id"] not in ids:
-            raise ValueError("focus_id must identify one information need in the plan")
-        need_ids = ids
-    if value["action"] not in {"call_tool", "final"}:
-        raise ValueError("action must be call_tool or final")
-    if not isinstance(value["arguments"], dict) or not isinstance(value["claims"], list) or not isinstance(value["unresolved"], list):
-        raise ValueError("arguments must be an object; claims and unresolved must be arrays")
-    if value["action"] == "call_tool":
-        if value["tool"] not in tool_names or value["focus_id"] not in need_ids:
-            raise ValueError("tool action must use a discovered tool and planned focus_id")
-        if value["claims"] or value["unresolved"]:
-            raise ValueError("tool actions must leave claims and unresolved empty")
-    elif value["tool"] != "" or value["arguments"] != {} or value["focus_id"] != "":
-        raise ValueError("final action must have empty tool, arguments and focus_id")
+        plan = value.get("plan")
+        if (set(value) != {"plan", "tool", "arguments"} or not isinstance(plan, list)
+                or not 1 <= len(plan) <= 8
+                or any(not isinstance(need, str) or not need.strip() or len(need) > 240 for need in plan)
+                or len({need.strip().casefold() for need in plan}) != len(plan)):
+            raise ValueError("provide a list of distinct needs and the first tool with arguments")
+        value["plan"] = [{"id": str(i), "need": need.strip()} for i, need in enumerate(plan, 1)]
+        value["action"] = "call_tool"
+        value["focus_id"] = "1"
+        need_ids = [item["id"] for item in value["plan"]]
+    if value.get("action") == "call_tool":
+        keys = {"action", "focus_id", "tool", "arguments"} | ({"plan"} if initial else set())
+        if (set(value) != keys or value["tool"] not in tool_names
+                or value["focus_id"] not in need_ids or not isinstance(value["arguments"], dict)):
+            raise ValueError("choose a discovered tool, valid arguments and an existing need ID")
+        return value
+    if (set(value) != {"action", "claims", "unresolved"} or value["action"] != "final"
+            or not isinstance(value["claims"], list) or not isinstance(value["unresolved"], list)):
+        raise ValueError("final decision must contain claims and unresolved arrays")
     for claim in value["claims"]:
-        if (not isinstance(claim, dict) or set(claim) != {"need_id", "claim", "source", "excerpt"} or
-                claim["need_id"] not in need_ids or claim["source"] not in sources or
-                not all(isinstance(claim[k], str) and claim[k].strip() for k in ("claim", "excerpt"))):
-            raise ValueError("each claim needs a planned need_id, claim, known source and exact excerpt")
+        fields = {"need_id", "claim", "source"}
+        if (not isinstance(claim, dict) or set(claim) not in (fields | {"excerpt"}, fields | {"excerpts"})
+                or claim["need_id"] not in need_ids
+                or not all(isinstance(claim[k], str) and claim[k].strip() for k in ("claim", "source"))):
+            raise ValueError("each claim needs a planned need_id, claim, source and excerpts")
+        excerpts = _claim_excerpts(claim)
+        if not isinstance(excerpts, list) or not 1 <= len(excerpts) <= 4 or not all(
+                isinstance(excerpt, str) for excerpt in excerpts):
+            raise ValueError("each claim must provide one to four excerpt strings")
     for item in value["unresolved"]:
         if (not isinstance(item, dict) or set(item) != {"need_id", "status", "note"} or
                 item["need_id"] not in need_ids or item["status"] not in {"not_documented", "unresolved"} or
@@ -204,6 +210,45 @@ def _norm(text: str) -> str:
     return " ".join(text.split())
 
 
+def _claim_excerpts(claim: dict[str, Any]) -> list[str]:
+    return claim["excerpts"] if "excerpts" in claim else [claim["excerpt"]]
+
+
+def _draft_fingerprint(claims: list[dict[str, Any]]) -> str:
+    normalized = sorted((_norm(claim["need_id"]), _norm(claim["claim"]), _norm(claim["source"]),
+                         sorted(_norm(excerpt) for excerpt in _claim_excerpts(claim))) for claim in claims)
+    return hashlib.sha256(json.dumps(normalized, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _render_claim(claim: dict[str, Any]) -> str:
+    quotes = "; ".join(f"“{excerpt}”" for excerpt in _claim_excerpts(claim))
+    return f"- {claim['claim']} ({claim['source']}) — evidence: {quotes}"
+
+
+def _render_verified_only(claims: list[dict[str, Any]], needs: list[dict[str, Any]]) -> str:
+    rendered = ["CONFIRMED", *map(_render_claim, claims)] if claims else []
+    verified_ids = {claim["need_id"] for claim in claims}
+    missing = [need for need in needs if need["id"] not in verified_ids]
+    if missing:
+        if rendered:
+            rendered.append("")
+        rendered.append("COULD NOT BE VERIFIED FROM THE DOCUMENTS")
+        rendered.extend(f"- {need['need']}" for need in missing)
+    for need in needs:
+        need["status"] = "confirmed" if need["id"] in verified_ids else "unverified"
+    return "\n".join(rendered)
+
+
+def _source_passages(call: ToolCall, text: str) -> list[tuple[str, str]]:
+    if call.name == "get_document" and isinstance(call.arguments, dict):
+        name = call.arguments.get("name")
+        if isinstance(name, str):
+            return [(name, text)]
+    headers = list(re.finditer(r"(?m)^\[\d+\] source: ([\w-]+\.txt)[^\n]*\n", text))
+    return [(header[1], text[header.end():headers[i + 1].start() if i + 1 < len(headers) else len(text)])
+            for i, header in enumerate(headers)]
+
+
 def _validate_and_render_plan(value: dict[str, Any], needs: list[dict[str, Any]],
                               retrieved: dict[str, list[str]], source_categories: dict[str, list[str]],
                               allow_staff_claims: bool = False) -> tuple[str, str | None, list[dict[str, Any]]]:
@@ -211,43 +256,59 @@ def _validate_and_render_plan(value: dict[str, Any], needs: list[dict[str, Any]]
     unresolved = value["unresolved"]
     need_by_id = {n["id"]: n for n in needs}
     unresolved_by_id = {u["need_id"]: u for u in unresolved}
-    if len(unresolved_by_id) != len(unresolved):
-        return "", "an information need is listed as unresolved more than once", needs
-    claim_need_ids = {c["need_id"] for c in claims}
-    if not claims and not unresolved:
-        return "", "final response is empty; provide grounded claims or explicit unresolved needs", needs
-    for claim in claims:
-        passages = retrieved.get(claim["source"], [])
+    verified = []
+    errors = []
+    for index, claim in enumerate(claims, 1):
+        source = claim["source"]
+        prefix = f"claim {index} (need {claim['need_id']})"
+        passages = [_norm(passage) for passage in retrieved.get(source, [])]
         if not passages:
-            return "", f"{claim['source']} was not retrieved", needs
-        excerpt = _norm(claim["excerpt"])
-        if not any(excerpt in _norm(passage) for passage in passages):
-            return "", f"supporting excerpt for {claim['source']} is not an exact excerpt from an observation", needs
-        # Internal staff instructions do not establish customer-facing policy.
-        if "staff" in source_categories.get(claim["source"], []) and not allow_staff_claims:
-            return "", f"internal staff source {claim['source']} cannot confirm this customer-facing information need", needs
+            errors.append(f"{prefix}: source {source} was not retrieved. Retrieve it or cite an observed source.")
+            continue
+        if "staff" in source_categories.get(source, []) and not allow_staff_claims:
+            errors.append(f"{prefix}: internal staff source {source} cannot confirm this information need. "
+                          "Find a public source or mark the need unresolved.")
+            continue
+        failed = []
+        for number, raw_excerpt in enumerate(_claim_excerpts(claim), 1):
+            excerpt = _norm(raw_excerpt)
+            if len(excerpt) < 8:
+                failed.append(f"{prefix}: excerpt {number} is shorter than 8 characters. Quote a longer passage.")
+            elif not any(excerpt in passage for passage in passages):
+                failed.append(f"{prefix}: excerpt {number} is not an exact excerpt from one contiguous passage "
+                              f"in a single observation from {source}. Quote one contiguous passage from one result "
+                              "per excerpts entry. Split claims spanning different sources.")
+        if failed:
+            errors.extend(failed)
+        else:
+            verified.append(claim)
+    if len(unresolved_by_id) != len(unresolved):
+        errors.append("An information need is listed as unresolved more than once. Keep only one status per need.")
+    if not claims and not unresolved:
+        errors.append("Final response is empty. Provide grounded claims or explicit unresolved needs.")
+    claim_need_ids = {claim["need_id"] for claim in verified}
+    attempted_claim_ids = {claim["need_id"] for claim in claims}
     for need in needs:
-        has_claim = need["id"] in claim_need_ids
         unresolved_item = unresolved_by_id.get(need["id"])
-        if has_claim and unresolved_item:
-            return "", f"information need {need['id']} is both confirmed and unresolved", needs
-        if not has_claim and not unresolved_item:
-            return "", f"information need {need['id']} is not covered; mark it unresolved or provide supported claims", needs
+        if need["id"] not in attempted_claim_ids and not unresolved_item:
+            errors.append(f"Information need {need['id']} is not covered. Mark it unresolved or provide supported claims.")
         if unresolved_item and unresolved_item["status"] == "not_documented" and not need["investigated"]:
-            return "", f"information need {need['id']} is not documented but has not been investigated", needs
+            errors.append(f"Information need {need['id']} has not been investigated. Retrieve evidence or mark it unresolved.")
+    if errors:
+        return "", "\n".join(errors), verified
     rendered = ["CONFIRMED"]
     for claim in claims:
         need_by_id[claim["need_id"]]["status"] = "confirmed"
-        rendered.append(f"- {claim['claim']} ({claim['source']}) — supporting excerpt: “{claim['excerpt']}”")
+        rendered.append(_render_claim(claim))
     for item in unresolved:
         need = need_by_id[item["need_id"]]
-        need["status"] = item["status"]
+        need["status"] = "partial" if item["need_id"] in claim_need_ids else item["status"]
         rendered.append("")
         heading = "NOT DOCUMENTED" if item["status"] == "not_documented" else "UNRESOLVED"
         rendered.append(f"{heading}: {need['need']} — {item['note']}")
     if not unresolved:
         rendered.extend(["", "NOT DOCUMENTED: nothing reported."])
-    return "\n".join(rendered), None, needs
+    return "\n".join(rendered), None, verified
 
 
 async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int = MAX_STEPS_DEFAULT,
@@ -256,6 +317,9 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
     if decision_mode not in {"native", "json-schema", "planning"}:
         raise ValueError("decision_mode must be 'native', 'json-schema' or 'planning'")
     tools = toolbox.llm_schemas()
+    plan_tools = [name for name in ("get_document", "search_sections") if name in toolbox.tools]
+    if not plan_tools:
+        plan_tools = list(toolbox.tools)
     schema = _action_schema(list(toolbox.tools)) if decision_mode == "json-schema" else None
     system_prompt = SYSTEM_PROMPT
     if decision_mode in {"json-schema", "planning"}:
@@ -271,21 +335,31 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
     source_categories = {item["filename"]: item.get("categories", []) for item in (document_catalog or [])}
     allow_staff_claims = bool(re.search(r"\b(staff|employee|barista|shift|internal procedure)\b", question.casefold()))
     if decision_mode == "planning":
-        catalog_text = json.dumps(document_catalog or [], ensure_ascii=False, separators=(",", ":"))
-        system_prompt = ("Answer only from retrieved Wandering Kettle documents. At the first decision, create a minimal "
-                         "plan of distinct information needs and choose one need to investigate now. At each later "
-                         "decision choose exactly one discovered tool action or a final structured answer. Preserve the "
-                         "user's entities, constraints and intent in every search query; don't generalize away what the "
-                         "question is about. If the catalog identifies a relevant document, prefer get_document with its "
-                         "exact filename; otherwise use a focused search_sections query. Read each observation before "
-                         "choosing the next need. Never repeat calls. Staff procedures do not establish customer-facing "
-                         "policies. Do not infer permission for one entity from a rule about a related entity. "
-                         "Final claims must each cite one retrieved source and include an exact supporting excerpt from "
-                         "that source. Put searched-but-unmentioned information under not_documented; put information "
+        catalog_text = "\n".join(f"{entry['filename']} ({', '.join(entry['categories'])}): "
+                                 f"{', '.join(entry['sections'])}" for entry in (document_catalog or []))
+        discovered = sorted((tool for tool in discovered if tool["name"] in plan_tools),
+                            key=lambda tool: plan_tools.index(tool["name"]))
+        system_prompt = ("Answer only from retrieved documents. On the first turn, put each distinct "
+                         "visitor question in plan as a short string. A single question has ONE plan item. "
+                         "Keep all relevant qualifiers and constraints from the full request in each need and every search query, "
+                         "including who or what accompanies the visitor, time, quantity, and location. "
+                         "Never put retrieval steps such as finding a file or extracting a passage in plan. "
+                         "Choose a tool for the first item. Python numbers items starting at 1. At each later "
+                         "decision choose exactly one discovered tool action or a final structured answer. Before searching, "
+                         "compare each need with the catalog headings. If a heading plausibly names the topic, use get_document "
+                         "on that file or include the heading in a focused search query that keeps the request constraints. "
+                         "Read each observation before "
+                         "choosing the next need. When an observation answers the last outstanding question, return final "
+                         "immediately. Never repeat calls. Staff procedures do not establish customer-facing "
+                         "policies. For partially answered needs, give the confirmed facts and state what remains missing. Do not infer permission for one entity from a rule about a related entity. "
+                         "A passage about another topic cannot confirm a claim. Final claims must each cite one "
+                         "retrieved source and include exact excerpts from that source as separate list entries. "
+                         "Each quote must be contiguous within one result. Split claims spanning different sources. "
+                         "Put searched-but-unmentioned information under not_documented; put information "
                          "that remains unsearched or unclear under unresolved. Do not guess or provide hidden reasoning.\n"
                          "Discovered MCP tool names and argument schemas: " +
                          json.dumps(discovered, ensure_ascii=False, separators=(",", ":")) +
-                         "\nDocument catalog from actual source files (category and section headings): " + catalog_text)
+                          "\nDocument catalog from actual source files (category and section headings):\n" + catalog_text)
     messages: list[dict] = [{"role": "system", "content": system_prompt},
                             {"role": "user", "content": question}]
     steps: list[Step] = []
@@ -295,6 +369,8 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
     retrieved_by_source: dict[str, list[str]] = {}
     llm_metrics: list[dict[str, Any]] = []
     seen_calls: set[str] = set()
+    rejected_fingerprints: set[str] = set()
+    correction_message_index: int | None = None
     nudged = False
     citation_nudged = False
     emit(f"QUESTION: {question}\nTOOLS   : {', '.join(toolbox.tools)}   (max {max_steps} iterations)")
@@ -325,13 +401,20 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
             if decision_mode == "planning":
                 initial = not information_needs
                 need_ids = [item["id"] for item in information_needs]
-                decision_schema = _planning_schema(list(toolbox.tools), need_ids, source_names, initial)
+                pending = [item["id"] for item in information_needs if not item["tool_calls"]]
+                if iteration == max_steps:
+                    pending = []
+                decision_schema = _planning_schema(plan_tools, need_ids, source_names, initial, pending)
                 raw_decision = await asyncio.to_thread(llm.chat, messages, [], decision_schema)
                 structured_raw = raw_decision.content
                 decision_metrics = raw_decision.metrics
+                if decision_metrics:
+                    llm_metrics.append(decision_metrics)
                 try:
-                    planning_payload = _parse_planned_decision(raw_decision, list(toolbox.tools), need_ids,
-                                                               source_names, initial)
+                    planning_payload = _parse_planned_decision(raw_decision, plan_tools, need_ids, initial)
+                    if pending and (planning_payload["action"] != "call_tool"
+                                    or planning_payload["focus_id"] not in pending):
+                        raise ValueError(f"investigate an outstanding need first: {', '.join(pending)}")
                 except ValueError as exc:
                     decisions.append({"iteration": iteration, "decision": "invalid_planned_action",
                                       "raw_response": raw_decision.content, "error": str(exc),
@@ -350,29 +433,50 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
                     decision = LLMResponse(tool_calls=[ToolCall(planning_payload["tool"],
                                                                  planning_payload["arguments"])], metrics=decision_metrics)
                 else:
+                    validated_needs = [dict(need) for need in information_needs]
+                    rendered, validation_error, verified = _validate_and_render_plan(
+                        planning_payload, validated_needs, retrieved_by_source, source_categories,
+                        allow_staff_claims=allow_staff_claims)
                     if not evidence:
-                        validation_error = "no evidence has been retrieved; investigate a planned need before finalizing"
-                        rendered = ""
-                    else:
-                        rendered, validation_error, information_needs = _validate_and_render_plan(
-                            planning_payload, information_needs, retrieved_by_source, source_categories,
-                            allow_staff_claims=allow_staff_claims)
+                        validation_error = ("No evidence was retrieved. Investigate a planned need before finalizing."
+                                            + ("\n" + validation_error if validation_error else ""))
                     if validation_error:
+                        fingerprint = _draft_fingerprint(planning_payload["claims"])
                         decisions.append({"iteration": iteration, "decision": "rejected_final",
                                           "raw_structured_decision": structured_raw,
+                                          "draft_fingerprint": fingerprint,
                                           "rejection": validation_error, "llm_metrics": decision_metrics})
                         emit(f"DECISION : final rejected - {validation_error}")
+                        if fingerprint in rejected_fingerprints:
+                            stop = "repeated_rejected_final"
+                        elif len(rejected_fingerprints) >= MAX_FINAL_CORRECTIONS:
+                            stop = "final_correction_limit"
+                        elif iteration == max_steps:
+                            stop = "max_steps"
+                        else:
+                            stop = None
+                        if stop:
+                            if steps:
+                                steps[-1].next_decision = "STOPPED (verified claims only)"
+                            emit(f"STOP: {stop}. Returning only claims that passed citation validation.")
+                            return AgentResult(_render_verified_only(verified, information_needs), stop,
+                                               iteration, steps, evidence, [validation_error], decisions,
+                                               information_needs, llm_metrics)
+                        rejected_fingerprints.add(fingerprint)
+                        if correction_message_index is not None:
+                            del messages[correction_message_index:correction_message_index + 2]
+                        correction_message_index = len(messages)
                         messages += [{"role": "assistant", "content": structured_raw},
-                                     {"role": "user", "content": (validation_error + ". Inspect the current plan and "
-                                      "retrieved excerpts. Choose another tool for any uncovered need, or explicitly "
-                                      "mark a searched need not_documented and an unsearched need unresolved. Every "
-                                      "confirmed claim must quote an exact retrieved excerpt.")}]
+                                     {"role": "user", "content": "Final draft rejected.\n" + validation_error}]
                         continue
+                    information_needs = validated_needs
                     decision = LLMResponse(content=rendered, metrics=decision_metrics)
             elif decision_mode == "json-schema":
                 raw_decision: LLMResponse = await asyncio.to_thread(llm.chat, messages, [], schema)
                 structured_raw = raw_decision.content
                 decision_metrics = raw_decision.metrics
+                if decision_metrics:
+                    llm_metrics.append(decision_metrics)
                 try:
                     decision = _parse_structured_action(raw_decision, list(toolbox.tools))
                 except ValueError as exc:
@@ -393,7 +497,7 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
             return AgentResult(SAFE_NO_ANSWER, "llm_error", iteration, steps, evidence,
                                [f"LLM call failed: {exc}"], decisions, information_needs, llm_metrics)
         thought = decision.thinking or decision.content
-        if decision_metrics:
+        if decision_mode == "native" and decision_metrics:
             llm_metrics.append(decision_metrics)
         if decision.thinking:
             emit(f"THINKING : {_short(decision.thinking, 300)}")
@@ -480,7 +584,7 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
         decisions.append(decision_record)
         if len(decision.tool_calls) > 1:
             emit(f"DECISION : model requested {len(decision.tool_calls)} calls; executing only the first this iteration")
-        if decision_mode == "json-schema":
+        if decision_mode in {"json-schema", "planning"}:
             messages.append({"role": "assistant", "content": structured_raw})
         else:
             messages.append({"role": "assistant", "content": decision.content,
@@ -506,7 +610,7 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
             emit(f"OBSERVE  : [{obs.kind}] {_short(obs.text)}")
             if found:
                 emit(f"           evidence: {', '.join(found)}")
-            if decision_mode == "json-schema":
+            if decision_mode in {"json-schema", "planning"}:
                 messages.append({"role": "user", "content": f"Observation from MCP tool {call.name}:\n{obs.text}"})
             else:
                 messages.append({"role": "tool", "tool_name": call.name, "content": obs.text})
@@ -525,9 +629,8 @@ async def run_react(question: str, llm: LLM, toolbox: MCPToolbox, max_steps: int
                         need["investigated"] = True
                         need["status"] = "investigated"
                         need["evidence"] = list(dict.fromkeys(need["evidence"] + found))
-                        for source_ref in found:
-                            source_name = source_ref.split(" > ", 1)[0]
-                            retrieved_by_source.setdefault(source_name, []).append(obs.text)
+                        for source_name, passage in _source_passages(call, obs.text):
+                            retrieved_by_source.setdefault(source_name, []).append(passage)
                     tracker = [{"id": item["id"], "need": item["need"], "status": item["status"],
                                 "investigated": item["investigated"], "evidence": item["evidence"]}
                                for item in information_needs]

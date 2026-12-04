@@ -18,7 +18,7 @@ from mcp.client.stdio import stdio_client
 
 from agent.llm import LLMResponse, ScriptedLLM, ToolCall
 from agent.mcp_tools import MCPToolbox
-from agent.react_agent import (MAX_HISTORY_CHARS, SAFE_NO_ANSWER, _validate_and_render_plan,
+from agent.react_agent import (MAX_HISTORY_CHARS, SAFE_NO_ANSWER, _source_passages, _validate_and_render_plan,
                                run_react, trace_table)
 
 QUIET = lambda _msg: None
@@ -109,11 +109,10 @@ async def test_json_schema_action_mode_keeps_tool_choice_model_controlled():
 async def test_planning_first_decision_includes_catalog_and_tracks_grounded_need():
     catalog = [{"filename": "hours_access.txt", "categories": ["visiting"],
                 "sections": ["WHEN WE ARE OPEN", "WHERE WE ARE"]}]
-    plan = [{"id": "hours", "need": "Sunday opening time"}]
-    first = {"action": "call_tool", "focus_id": "hours", "tool": "get_document",
-             "arguments": {"name": "hours_access.txt"}, "claims": [], "unresolved": [], "plan": plan}
-    final = {"action": "final", "focus_id": "", "tool": "", "arguments": {}, "claims": [
-        {"need_id": "hours", "claim": "The cafe opens Sunday at 9:00.", "source": "hours_access.txt",
+    first = {"tool": "get_document", "arguments": {"name": "hours_access.txt"},
+             "plan": ["Sunday opening time"]}
+    final = {"action": "final", "claims": [
+        {"need_id": "1", "claim": "The cafe opens Sunday at 9:00.", "source": "hours_access.txt",
          "excerpt": "Sunday: 9:00 to 17:00"}], "unresolved": []}
     llm = ScriptedLLM([answer(json.dumps(first)), answer(json.dumps(final))])
     async with real_toolbox() as box:
@@ -122,8 +121,82 @@ async def test_planning_first_decision_includes_catalog_and_tracks_grounded_need
     assert result.stop_reason == "final_answer" and result.iterations == 2
     assert result.information_needs[0]["status"] == "confirmed"
     assert result.information_needs[0]["investigated"]
+    assert result.steps[0].focus_id == "1"
+    assert any("Sunday: 9:00 to 17:00" in m["content"] for m in llm.calls[1])
     assert "WHEN WE ARE OPEN" in llm.calls[0][0]["content"]
     assert "Sunday: 9:00 to 17:00" in result.answer
+
+
+async def test_planning_rejects_final_before_pending_need_is_attempted():
+    catalog = [{"filename": "hours_access.txt", "categories": ["visiting"],
+                "sections": ["WHEN WE ARE OPEN"]}]
+    first = {"tool": "get_document", "arguments": {"name": "hours_access.txt"},
+             "plan": ["Sunday opening time", "Wi-Fi availability"]}
+    final = {"action": "final", "claims": [
+        {"need_id": "1", "claim": "Opens Sunday at 9:00.", "source": "hours_access.txt",
+         "excerpt": "Sunday: 9:00 to 17:00"}],
+        "unresolved": [{"need_id": "2", "status": "unresolved", "note": "No answer yet."}]}
+    llm = ScriptedLLM([answer(json.dumps(first)), answer(json.dumps(final))])
+    async with real_toolbox() as box:
+        result = await run_react("Sunday opening time and Wi-Fi?", llm, box, max_steps=3,
+                                 emit=QUIET, decision_mode="planning", document_catalog=catalog)
+    assert result.decisions[1]["decision"] == "invalid_planned_action"
+    assert "outstanding need first: 2" in result.decisions[1]["error"]
+
+
+def test_search_quotes_are_bound_to_their_own_document():
+    passages = dict(_source_passages(ToolCall("search_sections", {"query": "hours and wifi"}),
+        "[1] source: faq.txt | section: WIRELESS | category: visiting\nWi-Fi is available.\n\n"
+        "[2] source: hours_access.txt | section: HOURS | category: visiting\nSunday: 9:00 to 17:00"))
+    assert "Sunday" not in passages["faq.txt"]
+    assert "Wi-Fi" not in passages["hours_access.txt"]
+
+
+@pytest.mark.parametrize("repeat", [True, False], ids=["repeated-draft", "correction-limit"])
+async def test_planning_stops_final_retries_and_keeps_verified_claims(repeat):
+    catalog = [
+        {"filename": "hours_access.txt", "categories": ["visiting"], "sections": ["WHEN WE ARE OPEN"]},
+        {"filename": "faq.txt", "categories": ["visiting"], "sections": ["IS THERE WIRELESS INTERNET?"]},
+    ]
+    first = {"tool": "get_document", "arguments": {"name": "hours_access.txt"},
+             "plan": ["Weekend opening times", "Wi-Fi availability"]}
+    second = {"action": "call_tool", "focus_id": "2", "tool": "get_document",
+              "arguments": {"name": "faq.txt"}}
+    valid = {"need_id": "1", "claim": "Opens at 9:00 both weekend days.", "source": "hours_access.txt",
+             "excerpts": ["Saturday: 9:00 to 22:00", "Sunday: 9:00 to 17:00"]}
+
+    def draft(excerpt, apology=""):
+        invalid = {"need_id": "2", "claim": "Unsupported Wi-Fi claim.", "source": "faq.txt",
+                   "excerpts": ["The network is called kettle-guest", excerpt]}
+        return answer(json.dumps({"action": "final", "claims": [valid, invalid],
+                     "unresolved": [{"need_id": "2", "status": "unresolved", "note": apology}]
+                     if apology else []}))
+
+    first_draft = draft("fabricated passage A")
+    second_draft = draft("fabricated  passage A", "Different unresolved note.") if repeat else draft("fabricated passage B")
+    llm = ScriptedLLM([answer(json.dumps(first)), answer(json.dumps(second)), first_draft, second_draft,
+                       draft("fabricated passage C"), answer("Must not be called")])
+    async with real_toolbox() as box:
+        result = await run_react("Weekend hours and Wi-Fi?", llm, box, emit=QUIET,
+                                 decision_mode="planning", document_catalog=catalog)
+    assert result.stop_reason == ("repeated_rejected_final" if repeat else "final_correction_limit")
+    assert len(llm.calls) == (4 if repeat else 5)
+    assert "CONFIRMED" in result.answer and "Opens at 9:00 both weekend days." in result.answer
+    assert "Saturday: 9:00 to 22:00" in result.answer and "Sunday: 9:00 to 17:00" in result.answer
+    assert "Unsupported Wi-Fi claim." not in result.answer
+    assert "COULD NOT BE VERIFIED FROM THE DOCUMENTS\n- Wi-Fi availability" in result.answer
+    assert [need["status"] for need in result.information_needs] == ["confirmed", "unverified"]
+    rejected = result.decisions[2:]
+    assert all("claim 2 (need 2): excerpt 2" in decision["rejection"] for decision in rejected)
+    assert all("Quote one contiguous passage from one result" in decision["rejection"] for decision in rejected)
+    feedback = llm.calls[3][len(llm.calls[2]):]
+    assert len(feedback) == 2 and feedback[0]["content"] == first_draft.content
+    if repeat:
+        assert rejected[0]["draft_fingerprint"] == rejected[1]["draft_fingerprint"]
+    else:
+        assert llm.calls[3][:-2] == llm.calls[4][:-2] == llm.calls[2]
+        assert sum(len(m["content"]) for m in llm.calls[3]) == sum(len(m["content"]) for m in llm.calls[4])
+        assert llm.calls[4][-2]["content"] == second_draft.content
 
 
 def test_planning_rejects_fabricated_excerpt_and_uninvestigated_not_documented():

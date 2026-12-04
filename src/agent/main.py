@@ -35,7 +35,7 @@ async def run(question: str, model: str | None, max_steps: int, think: bool | No
               decision_mode: str = "native"):
     started = time.perf_counter()
     server = StdioServerParameters(command=sys.executable, args=["-m", "server.main"], env=dict(os.environ))
-    llm = OllamaLLM(model=model, think=think)
+    llm = OllamaLLM(model=model, think=think, num_predict=1050 if decision_mode == "planning" else 512)
     catalog_map: dict[str, dict] = {}
     for chunk in chunk_directory(CONFIG["documents_path"]):
         filename = chunk.metadata["source"]
@@ -88,7 +88,7 @@ def main() -> None:
     ap.add_argument("question", nargs="?", default=CHALLENGE)
     ap.add_argument("--model", default=None, help="Ollama model (default: $OLLAMA_MODEL or qwen3:4b)")
     ap.add_argument("--max-steps", type=int, default=MAX_STEPS_DEFAULT)
-    ap.add_argument("--decision-mode", choices=("native", "json-schema", "planning"), default="native",
+    ap.add_argument("--decision-mode", choices=("native", "json-schema", "planning"), default="planning",
                     help="native tool calls, JSON Schema actions, or planned evidence-backed actions")
     thinking = ap.add_mutually_exclusive_group()
     thinking.add_argument("--think", action="store_true", dest="think", help="enable model thinking")
