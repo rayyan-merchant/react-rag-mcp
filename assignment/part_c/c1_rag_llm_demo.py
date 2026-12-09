@@ -38,6 +38,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from agent.openai_llm import make_llm
 from agent.llm import OllamaLLM, ToolCall
 from agent.mcp_tools import MCPToolbox
 
@@ -193,13 +194,16 @@ async def main(args) -> None:
         os.environ["RAG_MAX_DISTANCE"] = str(args.max_distance)        # picked up by the server process
     server = StdioServerParameters(command=sys.executable, args=["-m", "server.main"], env=dict(os.environ),
                                    cwd=str(Path(__file__).resolve().parents[2]))
-    decide_llm = OllamaLLM(model=args.model, think=True, num_predict=1024)
-    answer_llm = OllamaLLM(model=args.model, think=False, num_predict=256)
+    decide_llm = make_llm(model=args.model, think=True, num_predict=1024)
+    answer_llm = make_llm(model=args.model, think=False, num_predict=256)
     template, strict = (STRICT_PROMPT, True) if args.prompt == "strict" else (BASIC_PROMPT, False)
     print(f"LLM: {decide_llm.model} | answer prompt: {args.prompt} | max-distance: {args.max_distance}")
-    print("Inference: CPU-only (num_gpu=0), num_ctx=4096, temperature=0.1, "
-          "decision num_predict=1024, answer num_predict=256, timeout=900s, parallel=1; "
-          "think=True for tool choice, structured think=False answer")
+    if os.environ.get("RAG_LLM_PROVIDER") == "openai":
+        print("Inference: hosted OpenAI, low reasoning effort; MCP and retrieval run locally.")
+    else:
+        print("Inference: CPU-only (num_gpu=0), num_ctx=4096, temperature=0.1, "
+              "decision num_predict=1024, answer num_predict=256, timeout=900s, parallel=1; "
+              "think=True for tool choice, structured think=False answer")
 
     async with stdio_client(server, errlog=subprocess.DEVNULL) as (read, write):
         async with ClientSession(read, write) as session:

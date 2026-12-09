@@ -1,0 +1,317 @@
+
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 199/199 [00:00<00:00, 8922.72it/s]
+backend=e5; documents=7; top_k=3; Chroma distance=cosine
+
+Q: What time do you close on Friday?
+Gold: hours_access.txt > WHEN WE ARE OPEN
+Hits: hours_access.txt (0.199), staff_handbook.txt (0.208), menu_food.txt (0.213)
+TOP-1 RETRIEVED DOCUMENT:
+The Wandering Kettle - Hours and Directions
+
+WHEN WE ARE OPEN
+
+Monday: 8:00 to 18:00
+Tuesday: 8:00 to 18:00
+Wednesday: closed
+Thursday: 8:00 to 20:00
+Friday: 8:00 to 22:00
+Saturday: 9:00 to 22:00
+Sunday: 9:00 to 17:00
+
+We are closed every Wednesday because that is when the roasting happens and
+the whole ground floor smells of smoke. We also close for the first week of
+January and for three days in mid August.
+
+The last order is taken fifteen minutes before we lock the door.
+
+WHERE WE ARE
+
+3-14-2 Kitasawa, second floor, above the bicycle repair shop. There is no
+sign at street level, only a green door with a small kettle painted on it.
+Take the stairs on the left of the shop entrance.
+
+GETTING HERE
+
+The nearest station is Kitasawa on the Inokashira line, about six minutes on
+foot. Leave by the south exit, walk toward the river, and turn right at the
+second traffic light.
+
+From Shibuya it is roughly fifteen minutes by train and then the walk above.
+
+PARKING AND BICYCLES
+
+We have no car park. The coin lot behind the post office charges $2.00 per
+hour and is the closest option.
+
+Bicycles can be left in the rack beside the green door. There is room for
+about eight. On weekend afternoons it fills up, and the police do ticket
+bicycles left on the pavement itself.
+
+
+Q: Can I bring my dog?
+Gold: faq.txt > ANIMALS
+Hits: faq.txt (0.217), allergens.txt (0.235), menu_drinks.txt (0.243)
+TOP-1 RETRIEVED DOCUMENT:
+
+The Wandering Kettle - Questions We Get Asked
+
+CAN I STAY AND WORK?
+
+Yes, on most days. We ask for one order every ninety minutes, and we ask you
+to move to a smaller table if the room fills up. On Friday and Saturday after
+six in the evening we put the laptops away and the room becomes a place for
+conversation instead.
+
+IS THERE WIRELESS INTERNET?
+
+Yes. The network is called kettle-guest and the password is printed on the
+back of the paper coaster under your cup. It changes every month.
+
+POWER OUTLETS
+
+There are six sockets along the window bench and two more beside the shelf of
+secondhand books. The four small tables in the middle of the room have none,
+which is deliberate.
+
+DO YOU TAKE RESERVATIONS?
+
+Not for one or two people. For groups of five or more, send a message the day
+before and we will hold the long table by the window.
+
+PAYMENT
+
+Cash, all the usual contactless cards, and the two common QR payment apps.
+We do not accept cheques or foreign currency. There is no minimum spend for
+card payment and we do not add a service charge.
+
+ANIMALS
+
+Dogs are welcome on the small terrace at the top of the stairs, but not
+inside the room itself. There is a water bowl by the terrace door. Assistance
+animals are welcome anywhere.
+
+CHILDREN
+
+Very welcome. We have two high chairs and a box of wooden blocks under the
+book shelf. We do not have a changing table.
+
+TAKEAWAY
+
+Everything on the drink menu can go in a paper cup. Bring your own container
+and we take 50 cents off. We stopped offering plastic lids in 2023.
+
+LOST PROPERTY
+
+Anything left behind is kept in a crate behind the counter for one month.
+Umbrellas, mostly.
+
+
+Q: Do you have oat milk?
+Gold: allergens.txt > WITHOUT MILK
+Hits: allergens.txt (0.194), menu_drinks.txt (0.214), menu_food.txt (0.215)
+TOP-1 RETRIEVED DOCUMENT:
+The Wandering Kettle - Ingredients and Dietary Notes
+
+PLEASE TELL US
+
+Tell the person at the register before you order. The kitchen is small and we
+would rather adjust a dish than apologise for one.
+
+WITHOUT MILK
+
+Oat milk and soy milk are both available at no extra charge, and every
+espresso drink can be made with either. The thick drinking chocolate is made
+with dairy and cannot be changed, because the recipe depends on it.
+
+The banana bread and the lemon poppy seed cake both contain butter. The
+roasted vegetable sandwich and the rice porridge contain no dairy at all.
+
+WITHOUT WHEAT
+
+We have no gluten free bread. The rice porridge and the soup of the day are
+usually safe, but the soup sometimes uses a stock that contains barley, so ask
+on the day. Pastries all contain wheat.
+
+NUTS
+
+Almond croissants are made with almond paste and are handled on the same
+surface as the other pastries. If a nut allergy is severe, we cannot promise
+that any item from the pastry case is free of traces.
+
+We do not use peanuts anywhere in the kitchen.
+
+WITHOUT ANIMAL PRODUCTS
+
+Fully plant based at the moment: the roasted vegetable and hummus sandwich,
+the mushroom toast if we leave off the butter, the rice porridge, and the
+yuzu soda. Most days the soup is as well, but not always.
+
+EGGS
+
+Egg salad and the scrambled eggs are the obvious ones. The croissant and the
+cinnamon roll are brushed with egg wash before baking.
+
+A NOTE ON THE KITCHEN
+
+One preparation surface, one oven, one small sink. Everything is handled near
+everything else, so we cannot describe any item as free from traces of the
+things listed above.
+
+
+Q: How much is a flat white?
+Gold: menu_drinks.txt > ESPRESSO BAR
+Hits: menu_drinks.txt (0.218), faq.txt (0.226), menu_food.txt (0.230)
+TOP-1 RETRIEVED DOCUMENT:
+The Wandering Kettle - Drink Menu
+
+ESPRESSO BAR
+
+Espresso - $2.80
+Americano - $3.20
+Flat White - $4.00
+Cafe Latte - $4.20
+Mocha - $4.60
+
+Every espresso drink is pulled from our house blend, "Harbour Fog". We roast
+it downstairs every Tuesday morning, so Wednesday is usually the best day to
+taste it. Espresso drinks arrive steaming in a heavy ceramic cup that keeps
+its temperature for a good twenty minutes. Ask for it over ice and we will
+pour the same shot over a tall glass of cubes instead.
+
+BREWED COFFEE
+
+Pour-over, single origin, rotates weekly - $4.40
+Cold brew, steeped eighteen hours - $4.00
+Refill of the day's brewed coffee - $1.00
+
+The single origin changes every Monday. In winter we lean toward Guatemalan
+beans with a heavier body; in summer we pour something brighter from Ethiopia.
+Ask the barista what is open right now and they will offer you a small taste
+before you commit to a cup.
+
+TEA AND OTHER THINGS
+
+Assam with steamed milk - $3.60
+Genmaicha - $3.40
+Chamomile with honey - $3.50
+Thick drinking chocolate - $4.80
+Yuzu soda - $3.90
+
+The drinking chocolate is our most requested item once the temperature drops
+below ten degrees. It is closer to melted chocolate than to cocoa, and we
+serve it in a small cup because most people cannot finish a large one.
+
+Chamomile and genmaicha are both caffeine free, which makes them the usual
+choice for our late evening regulars.
+
+
+Q: Is there anything vegan to eat?
+Gold: allergens.txt > WITHOUT ANIMAL PRODUCTS
+Hits: allergens.txt (0.180), menu_food.txt (0.186), menu_drinks.txt (0.205)
+TOP-1 RETRIEVED DOCUMENT:
+The Wandering Kettle - Ingredients and Dietary Notes
+
+PLEASE TELL US
+
+Tell the person at the register before you order. The kitchen is small and we
+would rather adjust a dish than apologise for one.
+
+WITHOUT MILK
+
+Oat milk and soy milk are both available at no extra charge, and every
+espresso drink can be made with either. The thick drinking chocolate is made
+with dairy and cannot be changed, because the recipe depends on it.
+
+The banana bread and the lemon poppy seed cake both contain butter. The
+roasted vegetable sandwich and the rice porridge contain no dairy at all.
+
+WITHOUT WHEAT
+
+We have no gluten free bread. The rice porridge and the soup of the day are
+usually safe, but the soup sometimes uses a stock that contains barley, so ask
+on the day. Pastries all contain wheat.
+
+NUTS
+
+Almond croissants are made with almond paste and are handled on the same
+surface as the other pastries. If a nut allergy is severe, we cannot promise
+that any item from the pastry case is free of traces.
+
+We do not use peanuts anywhere in the kitchen.
+
+WITHOUT ANIMAL PRODUCTS
+
+Fully plant based at the moment: the roasted vegetable and hummus sandwich,
+the mushroom toast if we leave off the butter, the rice porridge, and the
+yuzu soda. Most days the soup is as well, but not always.
+
+EGGS
+
+Egg salad and the scrambled eggs are the obvious ones. The croissant and the
+cinnamon roll are brushed with egg wash before baking.
+
+A NOTE ON THE KITCHEN
+
+One preparation surface, one oven, one small sink. Everything is handled near
+everything else, so we cannot describe any item as free from traces of the
+things listed above.
+
+
+Q: What is the wifi password?
+Gold: faq.txt > IS THERE WIRELESS INTERNET?
+Hits: faq.txt (0.223), allergens.txt (0.237), menu_food.txt (0.246)
+TOP-1 RETRIEVED DOCUMENT:
+
+The Wandering Kettle - Questions We Get Asked
+
+CAN I STAY AND WORK?
+
+Yes, on most days. We ask for one order every ninety minutes, and we ask you
+to move to a smaller table if the room fills up. On Friday and Saturday after
+six in the evening we put the laptops away and the room becomes a place for
+conversation instead.
+
+IS THERE WIRELESS INTERNET?
+
+Yes. The network is called kettle-guest and the password is printed on the
+back of the paper coaster under your cup. It changes every month.
+
+POWER OUTLETS
+
+There are six sockets along the window bench and two more beside the shelf of
+secondhand books. The four small tables in the middle of the room have none,
+which is deliberate.
+
+DO YOU TAKE RESERVATIONS?
+
+Not for one or two people. For groups of five or more, send a message the day
+before and we will hold the long table by the window.
+
+PAYMENT
+
+Cash, all the usual contactless cards, and the two common QR payment apps.
+We do not accept cheques or foreign currency. There is no minimum spend for
+card payment and we do not add a service charge.
+
+ANIMALS
+
+Dogs are welcome on the small terrace at the top of the stairs, but not
+inside the room itself. There is a water bowl by the terrace door. Assistance
+animals are welcome anywhere.
+
+CHILDREN
+
+Very welcome. We have two high chairs and a box of wooden blocks under the
+book shelf. We do not have a changing table.
+
+TAKEAWAY
+
+Everything on the drink menu can go in a paper cup. Bring your own container
+and we take 50 cents off. We stopped offering plastic lids in 2023.
+
+LOST PROPERTY
+
+Anything left behind is kept in a crate behind the counter for one month.
+Umbrellas, mostly.
+

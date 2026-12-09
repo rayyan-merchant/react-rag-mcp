@@ -1,0 +1,28 @@
+Embedding backend: e5
+baseline items: 7   improved chunks: 35   questions: 15
+
+configuration                 file hit  sect hit     MRR  ctx chars   focus
+----------------------------------------------------------------------------
+BASELINE  whole files, k=1       86.7%      n/a     0.87       1469   18.7%
+BASELINE  whole files, k=3      100.0%      n/a     0.93       4368    7.5%
+IMPROVED  sections,    k=1      100.0%    100.0%    1.00        369   86.1%
+IMPROVED  sections,    k=3      100.0%    100.0%    1.00       1044   30.4%
+
+Per-question top-1 result, improved (k=3 run):
+  [ok  ] What time do you close on Friday?                          -> hours_access.txt > WHEN WE ARE OPEN
+  [ok  ] Can I bring my dog?                                        -> faq.txt > ANIMALS
+  [ok  ] Do you have oat milk?                                      -> allergens.txt > WITHOUT MILK
+  [ok  ] How much is a flat white?                                  -> menu_drinks.txt > ESPRESSO BAR
+  [ok  ] Is there anything vegan to eat?                            -> allergens.txt > WITHOUT ANIMAL PRODUCTS
+  [ok  ] What is the wifi password?                                 -> faq.txt > IS THERE WIRELESS INTERNET?
+  [ok  ] How do I get there from the station?                       -> hours_access.txt > GETTING HERE
+  [ok  ] Is the almond croissant safe with a nut allergy?           -> allergens.txt > NUTS
+  [ok  ] Where can I leave my bicycle?                              -> hours_access.txt > PARKING AND BICYCLES
+  [ok  ] Who founded the cafe?                                      -> story.txt > THE OWNER
+  [ok  ] I want something warm to drink because it is freezing outs -> menu_drinks.txt > TEA AND OTHER THINGS
+  [ok  ] Do you have high chairs for small children?                -> faq.txt > CHILDREN
+  [ok  ] Can I work on my laptop here?                              -> faq.txt > CAN I STAY AND WORK?
+  [ok  ] How much is the soup of the day?                           -> menu_food.txt > ALL DAY PLATES
+  [ok  ] Why are you closed on Wednesdays?                          -> hours_access.txt > WHEN WE ARE OPEN
+
+How to read this: the improvement helps if 'sect hit'/'MRR' rise AND 'ctx chars' falls (less irrelevant text for the LLM). Report honest numbers, including any questions it gets wrong.

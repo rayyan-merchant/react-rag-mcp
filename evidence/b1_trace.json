@@ -1,0 +1,301 @@
+[
+  {
+    "direction": "client->server",
+    "role": "initialize request: client announces protocol version + capabilities",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {
+          "name": "raw-trace-client",
+          "version": "0.1.0"
+        }
+      }
+    }
+  },
+  {
+    "direction": "server->client",
+    "role": "initialize response: server announces its version, name, capabilities",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "capabilities": {
+          "experimental": {},
+          "prompts": {
+            "listChanged": false
+          },
+          "resources": {
+            "listChanged": false,
+            "subscribe": false
+          },
+          "tools": {
+            "listChanged": false
+          }
+        },
+        "protocolVersion": "2025-06-18",
+        "serverInfo": {
+          "name": "rag-search-server",
+          "version": ""
+        }
+      }
+    }
+  },
+  {
+    "direction": "client->server",
+    "role": "notification (no id, no reply): client says it is ready",
+    "message": {
+      "jsonrpc": "2.0",
+      "method": "notifications/initialized"
+    }
+  },
+  {
+    "direction": "client->server",
+    "role": "tools/list request: 'what can you do?'",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "tools/list"
+    }
+  },
+  {
+    "direction": "server->client",
+    "role": "tools/list response: names, descriptions, JSON-Schema inputs",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "result": {
+        "tools": [
+          {
+            "description": "\n    Search WHOLE FILES of the cafe documents (coarse, returns up to 5 full files).\n    Prefer search_sections for specific questions; use this only for broad overviews.\n\n    Use this to answer questions about the menu, prices, opening hours,\n    location, wifi and power sockets, allergies and dietary options, the\n    staff handbook, and the history of the shop.\n\n    Args:\n        query: What to search for, e.g. \"opening hours\" or \"can I bring a dog\"\n        top_k: How many results to return (default: 5)\n\n    Returns:\n        The matching passages, with the source file name and distance score.\n    ",
+            "inputSchema": {
+              "properties": {
+                "query": {
+                  "title": "Query",
+                  "type": "string"
+                },
+                "top_k": {
+                  "default": 5,
+                  "title": "Top K",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "type": "object",
+              "title": "searchArguments"
+            },
+            "name": "search",
+            "outputSchema": {
+              "properties": {
+                "result": {
+                  "title": "Result",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object",
+              "title": "searchOutput"
+            }
+          },
+          {
+            "description": "\n    Precise search over short sections of the cafe documents (PREFERRED search tool).\n\n    Each result is one small section (for example the \"ANIMALS\" section of the\n    FAQ) rather than a whole file, so the text is focused and cheap to read.\n    Use this for specific questions: whether pets or cats are allowed, the\n    terrace, wheelchair access, what a dish contains, allergens, prices, hours.\n    Search once per topic; a question about several topics needs several calls.\n\n    Args:\n        query: What to look for, e.g. \"dogs on the terrace\" or \"nut allergy\"\n        top_k: How many sections to return (default: 3)\n        category: Optional filter: \"menu\", \"dietary\", \"visiting\" (hours, FAQ,\n            animals, access), \"about\" or \"staff\". Leave empty to search everything.\n\n    Returns:\n        Matching sections with source file, section heading and distance\n        (smaller = closer). Says so explicitly when nothing relevant was found.\n    ",
+            "inputSchema": {
+              "properties": {
+                "query": {
+                  "title": "Query",
+                  "type": "string"
+                },
+                "top_k": {
+                  "default": 3,
+                  "title": "Top K",
+                  "type": "integer"
+                },
+                "category": {
+                  "default": "",
+                  "title": "Category",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "type": "object",
+              "title": "search_sectionsArguments"
+            },
+            "name": "search_sections",
+            "outputSchema": {
+              "properties": {
+                "result": {
+                  "title": "Result",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object",
+              "title": "search_sectionsOutput"
+            }
+          },
+          {
+            "description": "\n    List the names of the document files that can be searched.\n\n    Use this when the question is about what information is available,\n    not about the contents of the cafe documents.\n\n    Returns:\n        The file names, one per line.\n    ",
+            "inputSchema": {
+              "properties": {},
+              "type": "object",
+              "title": "list_documentsArguments"
+            },
+            "name": "list_documents",
+            "outputSchema": {
+              "properties": {
+                "result": {
+                  "title": "Result",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object",
+              "title": "list_documentsOutput"
+            }
+          },
+          {
+            "description": "\n    Return one document file in full, by its exact file name.\n\n    Use this when the file name is already known, for example from\n    list_documents. To find something by meaning, use search instead.\n\n    Args:\n        name: The file name, e.g. \"faq.txt\"\n\n    Returns:\n        The whole text of that file.\n    ",
+            "inputSchema": {
+              "properties": {
+                "name": {
+                  "title": "Name",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object",
+              "title": "get_documentArguments"
+            },
+            "name": "get_document",
+            "outputSchema": {
+              "properties": {
+                "result": {
+                  "title": "Result",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "result"
+              ],
+              "type": "object",
+              "title": "get_documentOutput"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "direction": "client->server",
+    "role": "tools/call request: 'run search_sections with these arguments'",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "method": "tools/call",
+      "params": {
+        "name": "search_sections",
+        "arguments": {
+          "query": "can I bring my dog onto the terrace",
+          "top_k": 1
+        }
+      }
+    }
+  },
+  {
+    "direction": "server->client",
+    "role": "tools/call response: result.content[] holds the tool's text output",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "result": {
+        "content": [
+          {
+            "text": "[1] source: faq.txt | section: ANIMALS | category: visiting (distance: 0.13)\nThe Wandering Kettle - Questions We Get Asked > ANIMALS\nDogs are welcome on the small terrace at the top of the stairs, but not\ninside the room itself. There is a water bowl by the terrace door. Assistance\nanimals are welcome anywhere.\n",
+            "type": "text"
+          }
+        ],
+        "isError": false,
+        "structuredContent": {
+          "result": "[1] source: faq.txt | section: ANIMALS | category: visiting (distance: 0.13)\nThe Wandering Kettle - Questions We Get Asked > ANIMALS\nDogs are welcome on the small terrace at the top of the stairs, but not\ninside the room itself. There is a water bowl by the terrace door. Assistance\nanimals are welcome anywhere.\n"
+        }
+      }
+    }
+  },
+  {
+    "direction": "client->server",
+    "role": "tools/call with a tool name that does not exist",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "method": "tools/call",
+      "params": {
+        "name": "book_table",
+        "arguments": {}
+      }
+    }
+  },
+  {
+    "direction": "server->client",
+    "role": "response to unknown tool",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "result": {
+        "content": [
+          {
+            "text": "Unknown tool: book_table",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  {
+    "direction": "client->server",
+    "role": "tools/call with malformed arguments (missing 'query', top_k not an int)",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "method": "tools/call",
+      "params": {
+        "name": "search_sections",
+        "arguments": {
+          "top_k": "many"
+        }
+      }
+    }
+  },
+  {
+    "direction": "server->client",
+    "role": "response to bad arguments",
+    "message": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "result": {
+        "content": [
+          {
+            "text": "Error executing tool search_sections: 2 validation errors for search_sectionsArguments\nquery\n  Field required [type=missing, input_value={'top_k': 'many'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\ntop_k\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    }
+  }
+]

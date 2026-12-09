@@ -1,0 +1,275 @@
+Isolated RAG_CHROMA_PATH=C:\Users\dell\AppData\Local\Temp\wandering-kettle-loopfix-72bee17f-41fa-4abb-9801-45a5f80b0f37
+Full suite with cached E5 substituted for Chroma's uncached default MiniLM in the pytest parent only.
+Isolated RAG_CHROMA_PATH=C:\Users\dell\AppData\Local\Temp\wandering-kettle-loopfix-41510b7b-97f5-4e34-9201-91e5f6991722
+============================= test session starts =============================
+platform win32 -- Python 3.11.18, pytest-9.1.1, pluggy-1.6.0 -- C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.14.2, asyncio-1.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 48 items
+
+tests/test_chromadb.py::test_basic_add_and_search PASSED                 [  2%]
+tests/test_chromadb.py::test_get_filename_from_metadata PASSED           [  4%]
+tests/test_chromadb.py::test_search_real_text_files PASSED               [  6%]
+tests/test_chunker.py::test_every_file_is_split_at_its_headings PASSED   [  8%]
+tests/test_chunker.py::test_chunk_text_keeps_title_and_heading_for_context PASSED [ 10%]
+tests/test_chunker.py::test_metadata_fields_and_categories PASSED        [ 12%]
+tests/test_chunker.py::test_file_without_headings_stays_one_chunk PASSED [ 14%]
+tests/test_chunker.py::test_search_sections_returns_focused_cited_sections PASSED [ 16%]
+tests/test_chunker.py::test_category_filter_restricts_results PASSED     [ 18%]
+tests/test_chunker.py::test_unknown_category_is_reported_not_crashed PASSED [ 20%]
+tests/test_chunker.py::test_relevance_gate_says_nothing_relevant PASSED  [ 22%]
+tests/test_client.py::TestToolConversion::test_mcp_to_ollama_format PASSED [ 25%]
+tests/test_indexer.py::test_load_text_files PASSED                       [ 27%]
+tests/test_indexer.py::test_index_documents FAILED                       [ 29%]
+tests/test_indexer.py::test_the_id_is_the_file_name FAILED               [ 31%]
+tests/test_integration.py::TestIntegration::test_full_flow_with_tool_call PASSED [ 33%]
+tests/test_integration.py::TestIntegration::test_search_returns_relevant_results PASSED [ 35%]
+tests/test_mcp_server.py::TestSearchTool::test_search_returns_results PASSED [ 37%]
+tests/test_mcp_server.py::TestSearchTool::test_search_finds_the_right_file PASSED [ 39%]
+tests/test_mcp_server.py::TestSearchTool::test_search_matches_on_meaning PASSED [ 41%]
+tests/test_mcp_server.py::TestSearchTool::test_search_default_top_k PASSED [ 43%]
+tests/test_mcp_server.py::TestSearchTool::test_search_no_results PASSED  [ 45%]
+tests/test_mcp_server.py::TestToolDefinition::test_list_tools PASSED     [ 47%]
+tests/test_mcp_server.py::TestToolDefinition::test_search_tool_has_description PASSED [ 50%]
+tests/test_mcp_server.py::TestToolDefinition::test_search_tool_input_schema PASSED [ 52%]
+tests/test_react_agent.py::test_tools_are_discovered_over_mcp PASSED     [ 54%]
+tests/test_react_agent.py::test_multi_step_task_then_final_answer PASSED [ 56%]
+tests/test_react_agent.py::test_only_first_call_from_a_multi_call_decision_executes PASSED [ 58%]
+tests/test_react_agent.py::test_json_schema_action_mode_keeps_tool_choice_model_controlled PASSED [ 60%]
+tests/test_react_agent.py::test_planning_first_decision_includes_catalog_and_tracks_grounded_need PASSED [ 62%]
+tests/test_react_agent.py::test_planning_rejects_final_before_pending_need_is_attempted PASSED [ 64%]
+tests/test_react_agent.py::test_search_quotes_are_bound_to_their_own_document PASSED [ 66%]
+tests/test_react_agent.py::test_planning_stops_final_retries_and_keeps_verified_claims[repeated-draft] PASSED [ 68%]
+tests/test_react_agent.py::test_planning_stops_final_retries_and_keeps_verified_claims[correction-limit] PASSED [ 70%]
+tests/test_react_agent.py::test_planning_rejects_fabricated_excerpt_and_uninvestigated_not_documented PASSED [ 72%]
+tests/test_react_agent.py::test_internal_staff_document_cannot_support_customer_policy PASSED [ 75%]
+tests/test_react_agent.py::test_single_call_then_stop PASSED             [ 77%]
+tests/test_react_agent.py::test_unknown_tool_becomes_observation_and_agent_recovers PASSED [ 79%]
+tests/test_react_agent.py::test_malformed_arguments_are_rejected_or_repaired PASSED [ 81%]
+tests/test_react_agent.py::test_tool_exception_is_reported_not_raised PASSED [ 83%]
+tests/test_react_agent.py::test_max_iterations_gives_safe_stop PASSED    [ 85%]
+tests/test_react_agent.py::test_identical_repeat_call_is_not_executed_twice PASSED [ 87%]
+tests/test_react_agent.py::test_answer_before_any_evidence_is_rejected_then_allowed_to_retry PASSED [ 89%]
+tests/test_react_agent.py::test_persistent_ungrounded_answer_is_replaced_by_safe_message PASSED [ 91%]
+tests/test_react_agent.py::test_citation_check_flags_files_that_were_never_retrieved PASSED [ 93%]
+tests/test_react_agent.py::test_confirmed_heading_without_colon_still_requires_citation PASSED [ 95%]
+tests/test_react_agent.py::test_llm_failure_gives_safe_message PASSED    [ 97%]
+tests/test_react_agent.py::test_context_budget_stops_without_dropping_history PASSED [100%]
+
+================================== FAILURES ===================================
+____________________________ test_index_documents _____________________________
+
+path = 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmp1eig6vug\\chroma_db\\7680cefd-9269-4f91-a3bc-a5a8bf5d2fc2'
+onerror = <function TemporaryDirectory._rmtree.<locals>.onerror at 0x0000016C2C4B9260>
+
+    def _rmtree_unsafe(path, onerror):
+        try:
+            with os.scandir(path) as scandir_it:
+                entries = list(scandir_it)
+        except OSError:
+            onerror(os.scandir, path, sys.exc_info())
+            entries = []
+        for entry in entries:
+            fullname = entry.path
+            if _rmtree_isdir(entry):
+                try:
+                    if entry.is_symlink():
+                        # This can only happen if someone replaces
+                        # a directory with a symlink after the call to
+                        # os.scandir or entry.is_dir above.
+                        raise OSError("Cannot call rmtree on a symbolic link")
+                except OSError:
+                    onerror(os.path.islink, fullname, sys.exc_info())
+                    continue
+                _rmtree_unsafe(fullname, onerror)
+            else:
+                try:
+>                   os.unlink(fullname)
+E                   PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmp1eig6vug\\chroma_db\\7680cefd-9269-4f91-a3bc-a5a8bf5d2fc2\\data_level0.bin'
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:632: PermissionError
+
+During handling of the above exception, another exception occurred:
+
+    def test_index_documents():
+        """Test the whole indexing flow"""
+>       with tempfile.TemporaryDirectory() as tmpdir:
+
+tests\test_indexer.py:43: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:943: in __exit__
+    self.cleanup()
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:947: in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:929: in _rmtree
+    _shutil.rmtree(name, onerror=onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:787: in rmtree
+    return _rmtree_unsafe(path, onerror)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:629: in _rmtree_unsafe
+    _rmtree_unsafe(fullname, onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:629: in _rmtree_unsafe
+    _rmtree_unsafe(fullname, onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:634: in _rmtree_unsafe
+    onerror(os.unlink, fullname, sys.exc_info())
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+func = <built-in function unlink>
+path = 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmp1eig6vug\\chroma_db\\7680cefd-9269-4f91-a3bc-a5a8bf5d2fc2\\data_level0.bin'
+exc_info = (<class 'PermissionError'>, PermissionError(13, 'The process cannot access the file because it is being used by another process'), <traceback object at 0x0000016C2E2CE2C0>)
+
+    def onerror(func, path, exc_info):
+        if issubclass(exc_info[0], PermissionError):
+            if repeated and path == name:
+                if ignore_errors:
+                    return
+                raise
+    
+            try:
+                if path != name:
+                    _resetperms(_os.path.dirname(path))
+                _resetperms(path)
+    
+                try:
+>                   _os.unlink(path)
+E                   PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmp1eig6vug\\chroma_db\\7680cefd-9269-4f91-a3bc-a5a8bf5d2fc2\\data_level0.bin'
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:893: PermissionError
+---------------------------- Captured stdout call -----------------------------
+=== Indexing ===
+Documents: C:\Users\dell\AppData\Local\Temp\tmp1eig6vug\documents
+ChromaDB:  C:\Users\dell\AppData\Local\Temp\tmp1eig6vug\chroma_db
+
+[1] Reading the text files
+  read: drinks.txt (46 chars)
+  read: hours.txt (34 chars)
+  -> 2 files read
+
+[2] Opening ChromaDB
+  created collection 'test_collection'
+  embedding model: intfloat/multilingual-e5-small
+
+[3] Indexing
+  drinks.txt: 46 chars
+  hours.txt: 34 chars
+
+=== Done: 2 documents indexed ===
+
+[4] Chunking into sections -> collection 'sections'
+  -> 2 chunks indexed (metadata: source, title, section, category, chunk_index)
+________________________ test_the_id_is_the_file_name _________________________
+
+path = 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmpgof_tp6b\\chroma_db\\732f814e-1a9b-45c3-a4e5-8b0f9ec71567'
+onerror = <function TemporaryDirectory._rmtree.<locals>.onerror at 0x0000016C31606160>
+
+    def _rmtree_unsafe(path, onerror):
+        try:
+            with os.scandir(path) as scandir_it:
+                entries = list(scandir_it)
+        except OSError:
+            onerror(os.scandir, path, sys.exc_info())
+            entries = []
+        for entry in entries:
+            fullname = entry.path
+            if _rmtree_isdir(entry):
+                try:
+                    if entry.is_symlink():
+                        # This can only happen if someone replaces
+                        # a directory with a symlink after the call to
+                        # os.scandir or entry.is_dir above.
+                        raise OSError("Cannot call rmtree on a symbolic link")
+                except OSError:
+                    onerror(os.path.islink, fullname, sys.exc_info())
+                    continue
+                _rmtree_unsafe(fullname, onerror)
+            else:
+                try:
+>                   os.unlink(fullname)
+E                   PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmpgof_tp6b\\chroma_db\\732f814e-1a9b-45c3-a4e5-8b0f9ec71567\\data_level0.bin'
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:632: PermissionError
+
+During handling of the above exception, another exception occurred:
+
+    def test_the_id_is_the_file_name():
+        """One file is one document, and the file name is its id"""
+>       with tempfile.TemporaryDirectory() as tmpdir:
+
+tests\test_indexer.py:81: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:943: in __exit__
+    self.cleanup()
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:947: in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:929: in _rmtree
+    _shutil.rmtree(name, onerror=onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:787: in rmtree
+    return _rmtree_unsafe(path, onerror)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:629: in _rmtree_unsafe
+    _rmtree_unsafe(fullname, onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:629: in _rmtree_unsafe
+    _rmtree_unsafe(fullname, onerror)
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\shutil.py:634: in _rmtree_unsafe
+    onerror(os.unlink, fullname, sys.exc_info())
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+func = <built-in function unlink>
+path = 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmpgof_tp6b\\chroma_db\\732f814e-1a9b-45c3-a4e5-8b0f9ec71567\\data_level0.bin'
+exc_info = (<class 'PermissionError'>, PermissionError(13, 'The process cannot access the file because it is being used by another process'), <traceback object at 0x0000016C2E209800>)
+
+    def onerror(func, path, exc_info):
+        if issubclass(exc_info[0], PermissionError):
+            if repeated and path == name:
+                if ignore_errors:
+                    return
+                raise
+    
+            try:
+                if path != name:
+                    _resetperms(_os.path.dirname(path))
+                _resetperms(path)
+    
+                try:
+>                   _os.unlink(path)
+E                   PermissionError: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\Users\\dell\\AppData\\Local\\Temp\\tmpgof_tp6b\\chroma_db\\732f814e-1a9b-45c3-a4e5-8b0f9ec71567\\data_level0.bin'
+
+..\..\..\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:893: PermissionError
+---------------------------- Captured stdout call -----------------------------
+=== Indexing ===
+Documents: C:\Users\dell\AppData\Local\Temp\tmpgof_tp6b\documents
+ChromaDB:  C:\Users\dell\AppData\Local\Temp\tmpgof_tp6b\chroma_db
+
+[1] Reading the text files
+  read: menu.txt (17 chars)
+  -> 1 files read
+
+[2] Opening ChromaDB
+  created collection 'test_ids'
+  embedding model: intfloat/multilingual-e5-small
+
+[3] Indexing
+  menu.txt: 17 chars
+
+=== Done: 1 documents indexed ===
+
+[4] Chunking into sections -> collection 'sections'
+  -> 1 chunks indexed (metadata: source, title, section, category, chunk_index)
+============================== warnings summary ===============================
+.venv\Lib\site-packages\_pytest\cacheprovider.py:469
+  C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment\.venv\Lib\site-packages\_pytest\cacheprovider.py:469: PytestCacheWarning: could not create cache path C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment\.pytest_cache\v\cache\nodeids: [WinError 5] Access is denied: 'C:\\Users\\dell\\Downloads\\ai eng a3\\wandering-kettle-assignment\\.pytest_cache\\v\\cache'
+    config.cache.set("cache/nodeids", sorted(self.cached_nodeids))
+
+.venv\Lib\site-packages\_pytest\cacheprovider.py:423
+  C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment\.venv\Lib\site-packages\_pytest\cacheprovider.py:423: PytestCacheWarning: could not create cache path C:\Users\dell\Downloads\ai eng a3\wandering-kettle-assignment\.pytest_cache\v\cache\lastfailed: [WinError 5] Access is denied: 'C:\\Users\\dell\\Downloads\\ai eng a3\\wandering-kettle-assignment\\.pytest_cache\\v\\cache'
+    config.cache.set("cache/lastfailed", self.lastfailed)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_indexer.py::test_index_documents - PermissionError: [WinErr...
+FAILED tests/test_indexer.py::test_the_id_is_the_file_name - PermissionError:...
+============ 2 failed, 46 passed, 2 warnings in 462.16s (0:07:42) =============

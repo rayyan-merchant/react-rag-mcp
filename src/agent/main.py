@@ -21,6 +21,7 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from agent.openai_llm import make_llm
 from agent.llm import OllamaLLM
 from agent.mcp_tools import MCPToolbox
 from agent.react_agent import MAX_STEPS_DEFAULT, run_react, trace_table
@@ -35,7 +36,7 @@ async def run(question: str, model: str | None, max_steps: int, think: bool | No
               decision_mode: str = "native"):
     started = time.perf_counter()
     server = StdioServerParameters(command=sys.executable, args=["-m", "server.main"], env=dict(os.environ))
-    llm = OllamaLLM(model=model, think=think, num_predict=1050 if decision_mode == "planning" else 512)
+    llm = make_llm(model=model, think=think, num_predict=1050 if decision_mode == "planning" else 512)
     catalog_map: dict[str, dict] = {}
     for chunk in chunk_directory(CONFIG["documents_path"]):
         filename = chunk.metadata["source"]

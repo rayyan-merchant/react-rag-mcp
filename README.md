@@ -1,77 +1,47 @@
-# Wandering Kettle: Local RAG + MCP
+# Wandering Kettle
 
-A Python learning project that builds a local retrieval-augmented assistant for the fictional Wandering Kettle café. It demonstrates vector search, MCP tool discovery/invocation, and a plain Python ReAct loop. Local inference uses Ollama; no cloud API is required.
+A café knowledge assistant built in four stages, from semantic search to a Python ReAct agent that checks retrieved evidence before answering.
 
-## Stack
+**Rayyan · 23K-0073** · AI Engineering · Practical Assignment 3
 
-- Python 3.11+ managed with `uv`
-- Ollama with `qwen3:4b` for local CPU inference
-- `intfloat/multilingual-e5-small` embeddings
-- ChromaDB for persistent whole-document and section collections
-- MCP Python SDK over stdio
+[![Report PDF](https://img.shields.io/badge/Report-PDF-1D625B?style=for-the-badge)](report/Wandering-Kettle-Report.pdf)
+[![Experiment results](https://img.shields.io/badge/Experiment-Results-173444?style=for-the-badge)](evidence/model_comparison_report.md)
+![Video demo](https://img.shields.io/badge/Video-Demo-C38B43?style=for-the-badge)
+<!-- Replace the image-only Video Demo badge with a Markdown link when the recording is uploaded. -->
 
-## Setup (Windows PowerShell)
+## What each stage shows
 
-Install Python 3.11+, `uv`, and [Ollama](https://ollama.com/download). Then from the project directory:
+| Part | Implementation | Evidence |
+| --- | --- | --- |
+| **A · Retrieval** | E5 embeddings and cosine search over 7 documents and 35 sections | [Chunking evaluation](evidence/part_a_a2_improvement_eval.txt) |
+| **B · MCP** | Raw JSON-RPC and SDK clients discover and call the same tools over stdio | [Protocol trace](evidence/b1_trace.json) |
+| **C · One-shot RAG** | A single retrieval round followed by an answer grounded in returned passages | [Local run](evidence/part_c_strict.txt) · [Sol run](evidence/part_c_sol_strict_responses.txt) |
+| **D · ReAct** | The model chooses a tool, reads the result, and decides again until it can answer or reaches a limit | [Sunday trace](evidence/d_trace_sol_simple_retry.json) · [Challenge trace](evidence/d_trace_sol_challenge.json) |
+
+Section retrieval found all 15 labeled targets at top 1 in this corpus. Sol completed 4 of 5 answerable Part C questions and abstained on both unavailable questions. In Part D it answered the Sunday-hours question after one tool call and completed the challenge after three sequential calls. The [comparison](evidence/model_comparison_report.md) also records the local Qwen challenge failures and differences between runs.
+
+## Run it
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the repository root. The first index build downloads the public multilingual E5 model. The commands below use PowerShell.
 
 ```powershell
 uv sync --frozen
-ollama pull qwen3:4b
-
+$env:PYTHONIOENCODING = 'utf-8'
 $env:HF_HOME = Join-Path $PWD '.cache\huggingface'
-$env:OLLAMA_MODEL = 'qwen3:4b'
-$env:OLLAMA_NUM_PARALLEL = '1'
-$env:OLLAMA_MAX_LOADED_MODELS = '1'
+$env:RAG_EMBEDDING_BACKEND = 'e5'
 uv run --frozen python -m server.indexer
 ```
 
-The first indexing run downloads the public E5 embedding model (about 470 MB). Keep `RAG_EMBEDDING_BACKEND=e5` (the default) for real semantic retrieval. The optional `hashing` backend is only for offline plumbing tests and is not equivalent to E5.
+**Local inference.** Start [Ollama](https://ollama.com/download), then run `ollama pull qwen3:4b`. That model is the default. For the local starter example, run `uv run --frozen python steps/04_rag.py`.
 
-## Run the examples
-
-```powershell
-uv run --frozen python steps/01_chromadb.py
-uv run --frozen python assignment/part_a/a1_rag_pipeline_walkthrough.py
-uv run --frozen python assignment/part_a/a2_improvement_eval.py
-uv run --frozen python assignment/part_b/b1_raw_jsonrpc_trace.py
-uv run --frozen python assignment/part_b/b2_sdk_client_server.py
-uv run --frozen python assignment/part_c/c1_rag_llm_demo.py --prompt basic
-uv run --frozen python assignment/part_c/c1_rag_llm_demo.py --prompt strict
-```
-
-Run the ReAct CLI with a question:
+**Hosted inference.** To reproduce the Sol runs, copy `.env.example` to `.env`, fill in your API key, and set `$env:RAG_LLM_PROVIDER = 'openai'`. Model requests send retrieved text to OpenAI. Embeddings, indexing, and MCP tool execution stay local. Remove the environment variable to return to Ollama.
 
 ```powershell
-uv run --frozen python -m agent.main "What time does the cafe open on Sunday?" --max-steps 8
+uv run --frozen python -m assignment.part_c.c1_rag_llm_demo --prompt strict
+uv run --frozen python -m agent.main 'What time does the cafe open on Sunday?' --decision-mode planning --max-steps 8
+uv run --frozen python -m agent.main --decision-mode planning --max-steps 8
 ```
 
-`--decision-mode` supports `native`, `json-schema`, and the experimental `planning` mode. The loop, MCP execution, observation history, validation, and iteration limits are visible in `src/agent/`; no agent framework hides them.
+The last command runs the assignment challenge. See the [reproduction guide](README_ASSIGNMENT.md) for Parts A and B, test commands, and trace export.
 
-## Tests
-
-Use a separate Chroma path because the test fixture rebuilds its database:
-
-```powershell
-$env:HF_HOME = Join-Path $PWD '.cache\huggingface'
-$env:HF_HUB_OFFLINE = '1'
-$env:RAG_EMBEDDING_BACKEND = 'e5'
-$env:RAG_CHROMA_PATH = Join-Path $env:TEMP 'wandering-kettle-test-chroma'
-uv run --frozen pytest -q tests/test_chunker.py tests/test_mcp_server.py tests/test_react_agent.py
-```
-
-## Project map
-
-- `data/documents/` — café source documents
-- `src/server/` — E5/Chroma indexing, chunking, and MCP tools
-- `src/agent/` — Ollama wrapper, MCP toolbox, and ReAct loop
-- `steps/` — small pipeline and protocol examples
-- `assignment/part_a`–`part_c/` — retrieval, MCP, and one-shot LLM/RAG experiments
-- `tests/` — unit and local MCP integration tests
-- `evidence/` — captured experiment outputs and phase summaries
-
-## Status and limitations
-
-Parts A–C experiments were completed locally. Part D includes an iterative agent architecture and passing control-flow tests, but Qwen3:4b did not pass the live factual-grounding demonstrations. CPU inference is slow on a 16 GB laptop, so run model experiments sequentially. Experimental captures are maintained separately from this code repository.
-
-
-
+Based on [MCP RAG from Scratch](https://github.com/t-ishii66/mcp-rag-from-scratch).

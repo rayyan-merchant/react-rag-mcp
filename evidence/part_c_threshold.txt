@@ -1,0 +1,32 @@
+Embedding backend: e5
+
+IN-SCOPE (documents should answer): min 0.086  median 0.153  max 0.223
+   0.086  Is the almond croissant safe with a nut allergy?
+   0.128  Why are you closed on Wednesdays?
+   0.131  How much is the soup of the day?
+   0.132  Do you have high chairs for small children?
+   0.142  Do you have oat milk?
+   0.149  Where can I leave my bicycle?
+   0.152  What is the wifi password?
+   0.153  Can I work on my laptop here?
+   0.153  How do I get there from the station?
+   0.154  Is there anything vegan to eat?
+   0.159  What time do you close on Friday?
+   0.168  I want something warm to drink because it is freezing outside
+   0.169  Can I bring my dog?
+   0.187  How much is a flat white?
+   0.223  Who founded the cafe?
+
+OUT-OF-SCOPE (documents do not answer): min 0.166  median 0.188  max 0.261
+   0.166  Do you have a vegan cheesecake?
+   0.171  Do you sell coffee beans to take home?
+   0.176  Is there a lift to the second floor?
+   0.177  Do you deliver to my house?
+   0.185  Do you serve alcohol or cocktails?
+   0.190  Do you sell gift cards?
+   0.193  Do you have a loyalty card?
+   0.198  Can I book the cafe for a private party?
+   0.198  How do I reset my router?
+   0.261  What is the capital of France?
+
+NOT SEPARABLE: worst in-scope 0.223 >= best out-of-scope 0.166. A distance threshold alone would wrongly refuse real questions or accept unanswerable ones; rely on --prompt strict (NOT_IN_DOCUMENTS) and the citation check, and say so in the report.

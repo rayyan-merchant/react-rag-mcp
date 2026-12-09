@@ -1,0 +1,51 @@
+========================================================================
+Step 4: RAG
+========================================================================
+
+Question: Can I bring my dog to the cafe?
+Model: qwen3:4b | CPU-only | context=4096 | temperature=0.1 | timeout=900s
+
+[1] tools from the server: ['search', 'search_sections', 'list_documents', 'get_document']
+
+[2] asking the LLM what to do
+    it asked for: search_sections({'top_k': 3, 'query': 'dogs', 'category': 'visiting'})
+
+[3] calling the tool through the MCP server
+    MCP isError=False; got 871 characters back
+    retrieved context:
+      [1] source: faq.txt | section: ANIMALS | category: visiting (distance: 0.15)
+      The Wandering Kettle - Questions We Get Asked > ANIMALS
+      Dogs are welcome on the small terrace at the top of the stairs, but not
+      inside the room itself. There is a water bowl by the terrace door. Assistance
+      animals are welcome anywhere.
+      
+      [2] source: faq.txt | section: DO YOU TAKE RESERVATIONS? | category: visiting (distance: 0.22)
+      The Wandering Kettle - Questions We Get Asked > DO YOU TAKE RESERVATIONS?
+      Not for one or two people. For groups of five or more, send a message the day
+      before and we will hold the long table by the window.
+      
+      [3] source: faq.txt | section: CHILDREN | category: visiting (distance: 0.23)
+      The Wandering Kettle - Questions We Get Asked > CHILDREN
+      Very welcome. We have two high chairs and a box of wooden blocks under the
+      book shelf. We do not have a changing table.
+      
+
+[4] asking the LLM to answer from them
+
+========================================================================
+Answer
+========================================================================
+Okay, the user is asking if they can bring their dog to the cafe. Let me check the reference material provided.
+
+Looking at the references, there's a section [1] from faq.txt under ANIMALS. It says: "Dogs are welcome on the small terrace at the top of the stairs, but not inside the room itself. There is a water bowl by the terrace door. Assistance animals are welcome anywhere."
+
+So the answer is that dogs are allowed on the terrace but not inside the room. The user might be planning a visit and wants to know the specifics about bringing their dog. They might be concerned about whether their dog can stay inside or just outside. 
+
+I should make sure to mention the terrace part and the restriction on the room. Also, the reference mentions assistance animals are welcome anywhere, but the question is about regular dogs, so I'll focus on that. 
+
+The answer should be clear: yes, but only on the terrace, not inside. The water bowl is available there too. No need to mention the other sections like reservations or children since the question is specifically about dogs.
+</think>
+
+Based solely on the reference material:  
+
+Yes, you can bring your dog to the cafe **on the small terrace at the top of the stairs**, but **not inside the room itself**. There is a water bowl by the terrace door. Assistance animals are welcome anywhere, but this applies specifically to regular dogs as described.
