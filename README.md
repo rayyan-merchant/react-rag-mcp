@@ -6,7 +6,7 @@ A café knowledge assistant built in four stages, from semantic search to a Pyth
 
 [![Report PDF](https://img.shields.io/badge/Report-PDF-1D625B?style=for-the-badge)](report/Wandering-Kettle-Report.pdf)
 [![Experiment results](https://img.shields.io/badge/Experiment-Results-173444?style=for-the-badge)](evidence/model_comparison_report.md)
-![Video demo](https://img.shields.io/badge/Video-Demo-C38B43?style=for-the-badge)
+[![Video demo](https://img.shields.io/badge/Video-Demo-C38B43?style=for-the-badge)](https://drive.google.com/file/d/1X0hrEtKza0FZ31grpdBa9w0OUW5ByrX1/view?usp=sharing)
 <!-- Replace the image-only Video Demo badge with a Markdown link when the recording is uploaded. -->
 
 ## What each stage shows
